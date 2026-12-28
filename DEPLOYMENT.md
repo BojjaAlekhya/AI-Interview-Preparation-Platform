@@ -19,6 +19,7 @@
    - `ALGORITHM`: `HS256`
    - `ACCESS_TOKEN_EXPIRE_MINUTES`: `60`
    - `CORS_ORIGINS`: `https://your-vercel-app.vercel.app`
+   - `CORS_ORIGIN_REGEX`: `https://.*\.vercel\.app` (allows Vercel production and preview deployments)
    - `OPENAI_API_KEY`: *(Optional)* Add an OpenAI API key to enable generative LLM follow-up questions in AI Mock Interviews; when omitted, PrepPulse AI automatically runs its local adaptive NLP follow-up engine.
 
 ## 3. Frontend Deployment (Vercel)
@@ -28,5 +29,5 @@
    - **Build Command**: `npm run build`
    - **Output Directory**: `dist`
 2. Set Environment Variable in Vercel:
-   - `VITE_API_BASE_URL`: `https://your-render-service.onrender.com`
+   - `VITE_API_BASE_URL`: `https://ai-interview-preparation-platform-gb5p.onrender.com`
 3. `frontend/vercel.json` handles client-side React Router fallback rewrites automatically.
