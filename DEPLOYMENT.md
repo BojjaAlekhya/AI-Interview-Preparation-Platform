@@ -13,6 +13,7 @@
    - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
    - **Health Check Path**: `/health`
 3. Set Environment Variables in Render:
+   - `PYTHON_VERSION`: `3.11.11`
    - `DATABASE_URL`: Your Neon PostgreSQL connection string
    - `SECRET_KEY`: Long random secret (e.g. `python -c "import secrets; print(secrets.token_hex(32))"`)
    - `ALGORITHM`: `HS256`
