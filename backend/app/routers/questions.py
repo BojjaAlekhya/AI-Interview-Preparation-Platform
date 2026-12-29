@@ -14,9 +14,13 @@ from app.schemas.interview import (
     MCQSubmitRequest,
     MCQSubmitResponse,
     PracticeAnswerSubmit,
+    QuestionGenerateRequest,
+    QuestionGenerateResponse,
     QuestionResponse,
     TechnicalMCQResponse,
 )
+from app.services.coding_ai_generator import QuestionGenerationError
+from app.services.question_ai_generator import generate_interview_questions
 
 router = APIRouter(prefix="/api/questions", tags=["Interview Questions"])
 
@@ -31,6 +35,7 @@ def _to_question_response(q: InterviewQuestion, include_sample: bool = True) -> 
         difficulty=q.difficulty,
         key_concepts=json.loads(q.key_concepts or "[]"),
         sample_answer=q.sample_answer if include_sample else None,
+        evaluation_rubric=q.evaluation_rubric,
     )
 
 
@@ -75,6 +80,59 @@ def list_topics(
     for q in rows:
         counts[q.topic] = counts.get(q.topic, 0) + 1
     return [{"topic": k, "count": v} for k, v in counts.items()]
+
+
+@router.post("/generate", response_model=QuestionGenerateResponse, status_code=status.HTTP_201_CREATED)
+def generate_dynamic_interview_questions(
+    payload: QuestionGenerateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    existing_titles = [
+        row[0]
+        for row in db.query(InterviewQuestion.title)
+        .filter(InterviewQuestion.category == payload.category.lower())
+        .all()
+    ]
+    exclude_titles = list(dict.fromkeys([*existing_titles, *(payload.exclude_titles or [])]))
+
+    try:
+        gen_result = generate_interview_questions(
+            category=payload.category,
+            topic=payload.topic,
+            difficulty=payload.difficulty,
+            count=payload.count,
+            skill=payload.skill,
+            exclude_titles=exclude_titles,
+        )
+    except QuestionGenerationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    saved: List[QuestionResponse] = []
+    for item in gen_result["questions"]:
+        q = InterviewQuestion(
+            title=item["title"],
+            question_text=item["question_text"],
+            category=item["category"],
+            topic=item["topic"],
+            difficulty=item["difficulty"],
+            sample_answer=item["sample_answer"],
+            key_concepts=json.dumps(item["key_concepts"]),
+            evaluation_rubric=item.get("evaluation_rubric"),
+        )
+        db.add(q)
+        db.flush()
+        saved.append(_to_question_response(q, include_sample=True))
+
+    db.commit()
+    return QuestionGenerateResponse(
+        questions=saved,
+        generation_source=gen_result["generation_source"],
+        ai_notice=gen_result.get("ai_notice"),
+    )
 
 
 @router.get("/mcqs", response_model=List[TechnicalMCQResponse])

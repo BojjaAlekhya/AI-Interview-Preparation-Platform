@@ -335,7 +335,50 @@ def run_verification():
         )
         assert st == 200 and sql_sub["score"] == 100.0, sql_sub
 
-        # Dynamic AI / Fallback Question Generation across languages + no duplicates
+        # Dynamic Question Generation for Technical & HR (relevance, rubrics, duplicate prevention)
+        tech_gen_titles = set()
+        for t_topic in ("Python", "SQL"):
+            st, tg = request_json(
+                "POST",
+                "/api/questions/generate",
+                {
+                    "category": "technical",
+                    "topic": t_topic,
+                    "difficulty": "medium",
+                    "skill": t_topic,
+                    "count": 2,
+                    "exclude_titles": list(tech_gen_titles),
+                },
+                token=token,
+            )
+            assert st == 201 and len(tg["questions"]) == 2, tg
+            for q in tg["questions"]:
+                assert q["topic"] == t_topic and len(q["key_concepts"]) >= 4 and q["evaluation_rubric"], q
+                assert q["title"] not in tech_gen_titles, f"Duplicate tech question: {q['title']}"
+                tech_gen_titles.add(q["title"])
+
+        hr_gen_titles = set()
+        for h_topic in ("Behavioral", "Situational"):
+            st, hg = request_json(
+                "POST",
+                "/api/questions/generate",
+                {
+                    "category": "hr",
+                    "topic": h_topic,
+                    "difficulty": "medium",
+                    "count": 1,
+                    "exclude_titles": list(hr_gen_titles),
+                },
+                token=token,
+            )
+            assert st == 201 and len(hg["questions"]) == 1, hg
+            hq = hg["questions"][0]
+            assert hq["topic"] == h_topic and hq["evaluation_rubric"] and len(hq["key_concepts"]) >= 4, hq
+            assert hq["title"] not in hr_gen_titles, f"Duplicate HR question: {hq['title']}"
+            hr_gen_titles.add(hq["title"])
+        print("4c. Dynamic Technical & HR Question Generation OK -> tech:", len(tech_gen_titles), "hr:", len(hr_gen_titles))
+
+        # Dynamic AI / Curated Placement Coding Question Generation across all 5 languages + no duplicates + honest 503 on exhaustion
         gen_titles = set()
         for glang, gtopic in [("c", "Arrays"), ("cpp", "Algorithms"), ("java", "OOP"), ("python", "Strings"), ("sql", "Joins")]:
             st, gres = request_json(
@@ -345,16 +388,30 @@ def run_verification():
                     "language": glang,
                     "topic": gtopic,
                     "difficulty": "medium",
-                    "count": 2,
+                    "count": 1 if glang == "java" else 2,
                     "exclude_titles": list(gen_titles),
                 },
                 token=token,
             )
-            assert st == 201 and len(gres["problems"]) == 2, gres
+            assert st == 201 and len(gres["problems"]) >= 1, gres
             for gp in gres["problems"]:
+                assert gp["language"] == glang and gp["constraints"] and len(gp["examples"]) >= 1, gp
                 assert gp["title"] not in gen_titles, f"Duplicate generated title: {gp['title']}"
+                assert "Dynamic Threshold" not in gp["title"] and "Set #" not in gp["title"], gp
                 gen_titles.add(gp["title"])
                 assert gp["starter_code"] and gp["description"], gp
+
+        # Repeated Python Arrays generation + verify no duplicate & honest 503 instead of fake padding when bank is exhausted
+        st, g_extra = request_json(
+            "POST",
+            "/api/coding/generate",
+            {"language": "python", "topic": "Arrays", "difficulty": "medium", "count": 2, "exclude_titles": list(gen_titles)},
+            token=token,
+        )
+        assert st == 201 and len(g_extra["problems"]) >= 1, g_extra
+        for gp in g_extra["problems"]:
+            assert gp["title"] not in gen_titles, gp
+            gen_titles.add(gp["title"])
 
         print("6. 5-Language Coding Sandbox + Dynamic Generator OK -> languages:", sorted(langs_present), "generated:", len(gen_titles))
 

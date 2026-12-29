@@ -83,20 +83,6 @@ export default function Layout() {
           </button>
         </nav>
       </div>
-
-      <div className="border-t border-slate-800 p-4">
-        <div className="mb-3 rounded-xl bg-slate-800/70 px-3 py-2.5">
-          <p className="truncate text-sm font-semibold text-white">{user?.full_name}</p>
-          <p className="truncate text-xs text-slate-400">{user?.target_role || "Candidate"}</p>
-        </div>
-        <button
-          onClick={handleLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition"
-        >
-          <LogOut className="h-4 w-4" />
-          Sign Out
-        </button>
-      </div>
     </div>
   );
 

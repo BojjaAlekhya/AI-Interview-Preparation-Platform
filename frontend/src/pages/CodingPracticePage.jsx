@@ -58,6 +58,7 @@ export default function CodingPracticePage() {
   const [genDifficulty, setGenDifficulty] = useState("medium");
   const [genCount, setGenCount] = useState(2);
   const [aiNotice, setAiNotice] = useState("");
+  const [genError, setGenError] = useState("");
   const [generating, setGenerating] = useState(false);
 
   const [loadingList, setLoadingList] = useState(true);
@@ -133,6 +134,7 @@ export default function CodingPracticePage() {
     if (e) e.preventDefault();
     setGenerating(true);
     setError("");
+    setGenError("");
     setAiNotice("");
     try {
       const targetLang = langFilter !== "all" && appendMode ? langFilter : genLanguage;
@@ -157,7 +159,12 @@ export default function CodingPracticePage() {
         }
       }
     } catch (err) {
-      setError(extractErrorMessage(err, "Could not generate dynamic coding questions."));
+      setGenError(
+        extractErrorMessage(
+          err,
+          "Could not generate dynamic coding questions. Check AI configuration and retry."
+        )
+      );
     } finally {
       setGenerating(false);
     }
@@ -349,7 +356,11 @@ export default function CodingPracticePage() {
         )}
       </form>
 
-      <ErrorBanner message={error} />
+      <ErrorBanner
+        message={genError}
+        onRetry={() => handleGenerateQuestions(null, false)}
+      />
+      <ErrorBanner message={error} onRetry={() => fetchProblems(langFilter)} />
 
       {loadingList ? (
         <LoadingSpinner label="Loading coding problems..." />

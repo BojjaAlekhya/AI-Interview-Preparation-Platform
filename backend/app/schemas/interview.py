@@ -14,9 +14,25 @@ class QuestionResponse(BaseModel):
     difficulty: str
     key_concepts: List[str]
     sample_answer: Optional[str] = None
+    evaluation_rubric: Optional[str] = None
 
     class Config:
         from_attributes = True
+
+
+class QuestionGenerateRequest(BaseModel):
+    category: str = Field(..., pattern="^(technical|hr)$")
+    topic: str = Field(default="all", min_length=1, max_length=80)
+    difficulty: str = Field(default="medium", pattern="^(easy|medium|hard)$")
+    skill: Optional[str] = Field(default=None, max_length=80)
+    count: int = Field(default=2, ge=1, le=6)
+    exclude_titles: List[str] = []
+
+
+class QuestionGenerateResponse(BaseModel):
+    questions: List[QuestionResponse]
+    generation_source: str
+    ai_notice: Optional[str] = None
 
 
 class TechnicalMCQResponse(BaseModel):

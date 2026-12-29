@@ -21,6 +21,7 @@ from app.schemas.practice import (
 from app.services.coding_ai_generator import (
     ALL_CODING_TOPICS,
     CODING_TOPICS_BY_CATEGORY,
+    QuestionGenerationError,
     SUPPORTED_LANGUAGES,
     generate_coding_problems,
 )
@@ -168,13 +169,19 @@ def generate_dynamic_problems(
     ]
     exclude_titles = list(dict.fromkeys([*existing_titles, *(payload.exclude_titles or [])]))
 
-    gen_result = generate_coding_problems(
-        language=payload.language,
-        topic=payload.topic,
-        difficulty=payload.difficulty,
-        count=payload.count,
-        exclude_titles=exclude_titles,
-    )
+    try:
+        gen_result = generate_coding_problems(
+            language=payload.language,
+            topic=payload.topic,
+            difficulty=payload.difficulty,
+            count=payload.count,
+            exclude_titles=exclude_titles,
+        )
+    except QuestionGenerationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
 
     saved_details: List[CodingProblemDetail] = []
     for item in gen_result["problems"]:
