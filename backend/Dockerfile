@@ -1,20 +1,25 @@
-FROM python:3.11-slim
+
+FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive
 
 WORKDIR /app
 
-# Install C, C++, and Java compilers/runtimes for isolated multi-language coding sandbox
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    g++ \
-    openjdk-17-jdk-headless \
+# Install C, C++, and Java compilers
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        gcc \
+        g++ \
+        openjdk-17-jdk-headless \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Copy backend source code
 COPY . .
 
 EXPOSE 8000
