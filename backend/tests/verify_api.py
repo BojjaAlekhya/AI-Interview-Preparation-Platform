@@ -171,7 +171,7 @@ def run_verification():
         assert st == 200 and "is_correct" in mcq_res and mcq_res["explanation"], mcq_res
         print("4b. Technical MCQs OK -> count:", len(mcqs))
 
-        # Adaptive Voice Mock Interview flow (Role + Follow-up + Report + History)
+        # Adaptive Voice Mock Interview flow (Role + Skills + AI Option + Follow-up + Report + History)
         st, mock = request_json(
             "POST",
             "/api/mock-interviews/start",
@@ -180,13 +180,15 @@ def run_verification():
                 "job_role": "Python Developer",
                 "experience_level": "Fresher",
                 "topic": "Mixed",
+                "technical_skills": ["FastAPI", "OOP", "SQL"],
+                "use_ai_generation": True,
                 "difficulty": "easy",
                 "num_questions": 3,
                 "duration_minutes": 15,
             },
             token=token,
         )
-        assert st == 201 and len(mock["turns"]) == 1, mock
+        assert st == 201 and len(mock["turns"]) == 1 and mock["technical_skills"] == ["FastAPI", "OOP", "SQL"], mock
         turn1 = mock["turns"][0]
         # Submit brief answer -> expect intelligent follow-up
         st, step1 = request_json(
@@ -252,10 +254,42 @@ def run_verification():
             turn2["question_title"],
         )
 
-        # Coding sandbox (Python + SQL)
+        # Coding metadata & 5-language problems (C, C++, Java, Python, SQL)
+        st, meta = request_json("GET", "/api/coding/topics", token=token)
+        assert st == 200 and {l["id"] for l in meta["languages"]} == {"c", "cpp", "java", "python", "sql"}, meta
+
         st, probs = request_json("GET", "/api/coding/problems", token=token)
-        assert st == 200 and len(probs) >= 8, len(probs)
+        assert st == 200 and len(probs) >= 14, len(probs)
+        langs_present = {p["language"] for p in probs}
+        assert langs_present == {"c", "cpp", "java", "python", "sql"}, langs_present
+
         py_prob = next(p for p in probs if p["slug"] == "two-sum")
+        # Test dry-run sample tests + compilation syntax error reporting
+        st, py_bad = request_json(
+            "POST",
+            f"/api/coding/problems/{py_prob['id']}/run",
+            {"code": "def two_sum(nums, target):\n    return ["},
+            token=token,
+        )
+        assert st == 200 and py_bad["status"] == "compilation_error" and py_bad["compilation_error"], py_bad
+
+        st, py_run = request_json(
+            "POST",
+            f"/api/coding/problems/{py_prob['id']}/run",
+            {
+                "code": (
+                    "def two_sum(nums, target):\n"
+                    "    seen = {}\n"
+                    "    for i, n in enumerate(nums):\n"
+                    "        if target - n in seen:\n"
+                    "            return [seen[target - n], i]\n"
+                    "        seen[n] = i\n"
+                )
+            },
+            token=token,
+        )
+        assert st == 200 and py_run["score"] == 100.0 and py_run["status"] == "passed", py_run
+
         st, py_sub = request_json(
             "POST",
             f"/api/coding/problems/{py_prob['id']}/submit",
@@ -273,6 +307,19 @@ def run_verification():
         )
         assert st == 200 and py_sub["score"] == 100.0, py_sub
 
+        # Verify C/C++/Java honest sandbox reporting (passes if sandbox/compiler exists, else honest error)
+        for compiled_lang in ("c", "cpp", "java"):
+            c_prob = next(p for p in probs if p["language"] == compiled_lang)
+            st, c_detail = request_json("GET", f"/api/coding/problems/{c_prob['id']}", token=token)
+            assert st == 200 and c_detail["starter_code"], c_detail
+            st, c_run = request_json(
+                "POST",
+                f"/api/coding/problems/{c_prob['id']}/run",
+                {"code": c_detail["starter_code"]},
+                token=token,
+            )
+            assert st == 200 and c_run["status"] in ("passed", "partial", "failed", "compilation_error", "runtime_error", "error"), c_run
+
         sql_prob = next(p for p in probs if p["slug"] == "sql-customers-no-orders")
         st, sql_sub = request_json(
             "POST",
@@ -287,7 +334,29 @@ def run_verification():
             token=token,
         )
         assert st == 200 and sql_sub["score"] == 100.0, sql_sub
-        print("6. Python & SQL coding sandbox OK -> both 100%")
+
+        # Dynamic AI / Fallback Question Generation across languages + no duplicates
+        gen_titles = set()
+        for glang, gtopic in [("c", "Arrays"), ("cpp", "Algorithms"), ("java", "OOP"), ("python", "Strings"), ("sql", "Joins")]:
+            st, gres = request_json(
+                "POST",
+                "/api/coding/generate",
+                {
+                    "language": glang,
+                    "topic": gtopic,
+                    "difficulty": "medium",
+                    "count": 2,
+                    "exclude_titles": list(gen_titles),
+                },
+                token=token,
+            )
+            assert st == 201 and len(gres["problems"]) == 2, gres
+            for gp in gres["problems"]:
+                assert gp["title"] not in gen_titles, f"Duplicate generated title: {gp['title']}"
+                gen_titles.add(gp["title"])
+                assert gp["starter_code"] and gp["description"], gp
+
+        print("6. 5-Language Coding Sandbox + Dynamic Generator OK -> languages:", sorted(langs_present), "generated:", len(gen_titles))
 
         # Resume upload (DOCX)
         doc = docx.Document()

@@ -40,3 +40,10 @@ CORS_ORIGINS: List[str] = [origin.strip() for origin in _raw_cors.split(",") if 
 CORS_ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", r"https://.*\.vercel\.app")
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+
+# Secure code execution sandbox configuration (Piston or Judge0 CE, or local isolated compiler)
+CODE_SANDBOX_PROVIDER = os.getenv("CODE_SANDBOX_PROVIDER", "auto").strip().lower()
+PISTON_API_URL = os.getenv("PISTON_API_URL", "https://emkc.org/api/v2/piston/execute").strip()
+JUDGE0_API_URL = os.getenv("JUDGE0_API_URL", "").strip()
+JUDGE0_API_KEY = os.getenv("JUDGE0_API_KEY", "").strip()
+SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "6"))

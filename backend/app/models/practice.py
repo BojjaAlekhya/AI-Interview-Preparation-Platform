@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -31,15 +31,20 @@ class CodingProblem(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(200), nullable=False)
     slug = Column(String(120), unique=True, index=True, nullable=False)
-    language = Column(String(20), index=True, nullable=False)  # python | sql
+    language = Column(String(20), index=True, nullable=False)  # c | cpp | java | python | sql
     topic = Column(String(80), index=True, nullable=False)
     difficulty = Column(String(20), index=True, nullable=False, default="easy")
     description = Column(Text, nullable=False)
+    constraints = Column(Text, nullable=False, default="")
+    examples_json = Column(Text, nullable=False, default="[]")
     starter_code = Column(Text, nullable=False)
     solution_hint = Column(Text, nullable=False, default="")
     function_name = Column(String(100), nullable=True)
     schema_sql = Column(Text, nullable=True)
     test_cases_json = Column(Text, nullable=False, default="[]")
+    is_ai_generated = Column(Boolean, nullable=False, default=False)
+    generation_source = Column(String(40), nullable=False, default="curated_bank")
+    created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -54,7 +59,10 @@ class CodingSubmission(Base):
     passed_tests = Column(Integer, nullable=False, default=0)
     total_tests = Column(Integer, nullable=False, default=0)
     score = Column(Float, nullable=False, default=0.0)
-    status = Column(String(30), nullable=False, default="failed")  # passed | partial | failed | error
+    status = Column(String(30), nullable=False, default="failed")  # passed | partial | failed | error | compilation_error | runtime_error
+    compilation_error = Column(Text, nullable=True)
+    runtime_error = Column(Text, nullable=True)
+    stdout = Column(Text, nullable=True)
     results_json = Column(Text, nullable=False, default="[]")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

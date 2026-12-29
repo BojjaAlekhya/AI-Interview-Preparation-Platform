@@ -881,6 +881,226 @@ CODING_PROBLEMS: List[Dict] = [
             },
         ],
     },
+    # C Problems
+    {
+        "title": "Array Sum and Maximum Element (C)",
+        "slug": "c-array-sum-max",
+        "language": "c",
+        "topic": "Arrays",
+        "difficulty": "easy",
+        "description": (
+            "Read an integer N (1 <= N <= 1000) followed by N space-separated integers from standard input. "
+            "Print `<sum> <max>` separated by a single space."
+        ),
+        "constraints": "1 <= N <= 1000; -10^5 <= A[i] <= 10^5",
+        "examples": [
+            {"input": "5\n2 9 -1 4 6", "output": "20 9", "explanation": "Sum is 20 and maximum is 9."}
+        ],
+        "starter_code": (
+            "#include <stdio.h>\n\n"
+            "int main(void) {\n"
+            "    int n;\n"
+            "    if (scanf(\"%d\", &n) != 1 || n <= 0) return 0;\n"
+            "    long long sum = 0;\n"
+            "    int max_val;\n"
+            "    // Read n integers, compute sum and maximum\n"
+            "    printf(\"%lld %d\\n\", sum, max_val);\n"
+            "    return 0;\n"
+            "}\n"
+        ),
+        "solution_hint": "Initialize max_val with the first element read, then update sum += x and max_val in a single loop.",
+        "function_name": None,
+        "schema_sql": None,
+        "test_cases": [
+            {"name": "Mixed Positive & Negative", "stdin": "5\n2 9 -1 4 6\n", "expected_stdout": "20 9", "is_hidden": False},
+            {"name": "All Negative", "stdin": "3\n-5 -2 -9\n", "expected_stdout": "-16 -2", "is_hidden": False},
+            {"name": "Single Element", "stdin": "1\n42\n", "expected_stdout": "42 42", "is_hidden": True},
+        ],
+    },
+    {
+        "title": "Reverse Words Characters in String (C)",
+        "slug": "c-palindrome-string",
+        "language": "c",
+        "topic": "Strings",
+        "difficulty": "easy",
+        "description": (
+            "Read a single non-empty word S (without spaces, length <= 1000). "
+            "Print `YES` if S reads the same forwards and backwards, otherwise print `NO`."
+        ),
+        "constraints": "1 <= length(S) <= 1000; lowercase English letters.",
+        "examples": [
+            {"input": "radar", "output": "YES", "explanation": "radar reversed is radar."}
+        ],
+        "starter_code": (
+            "#include <stdio.h>\n"
+            "#include <string.h>\n\n"
+            "int main(void) {\n"
+            "    char s[1005];\n"
+            "    if (scanf(\"%1004s\", s) != 1) return 0;\n"
+            "    // Check palindrome with two indices\n"
+            "    printf(\"NO\\n\");\n"
+            "    return 0;\n"
+            "}\n"
+        ),
+        "solution_hint": "Compare s[i] and s[n - 1 - i] for i from 0 to n/2 - 1.",
+        "function_name": None,
+        "schema_sql": None,
+        "test_cases": [
+            {"name": "Palindrome Word", "stdin": "radar\n", "expected_stdout": "YES", "is_hidden": False},
+            {"name": "Non-Palindrome", "stdin": "python\n", "expected_stdout": "NO", "is_hidden": False},
+            {"name": "Single Letter", "stdin": "a\n", "expected_stdout": "YES", "is_hidden": True},
+        ],
+    },
+    # C++ Problems
+    {
+        "title": "Two Sum Sorted Pairs Count (C++)",
+        "slug": "cpp-two-pointer-pairs",
+        "language": "cpp",
+        "topic": "Algorithms",
+        "difficulty": "medium",
+        "description": (
+            "Read N, followed by N integers, followed by target T. "
+            "Print the number of unique value pairs `(i < j)` whose sum equals `T`."
+        ),
+        "constraints": "2 <= N <= 5000; -10^5 <= A[i], T <= 10^5",
+        "examples": [
+            {"input": "4\n1 5 7 -1\n6", "output": "2", "explanation": "Pairs (1, 5) and (7, -1) both sum to 6."}
+        ],
+        "starter_code": (
+            "#include <iostream>\n"
+            "#include <vector>\n"
+            "#include <unordered_map>\n"
+            "using namespace std;\n\n"
+            "int main() {\n"
+            "    int n;\n"
+            "    if (!(cin >> n)) return 0;\n"
+            "    vector<long long> nums(n);\n"
+            "    for (int i = 0; i < n; i++) cin >> nums[i];\n"
+            "    long long target; cin >> target;\n"
+            "    // Count pairs (i < j) with nums[i] + nums[j] == target\n"
+            "    cout << 0 << \"\\n\";\n"
+            "    return 0;\n"
+            "}\n"
+        ),
+        "solution_hint": "Use unordered_map<long long, long long> freq and add freq[target - nums[i]] before incrementing freq[nums[i]].",
+        "function_name": None,
+        "schema_sql": None,
+        "test_cases": [
+            {"name": "Standard Pairs", "stdin": "4\n1 5 7 -1\n6\n", "expected_stdout": "2", "is_hidden": False},
+            {"name": "Duplicate Values", "stdin": "4\n1 1 1 1\n2\n", "expected_stdout": "6", "is_hidden": False},
+            {"name": "No Matching Pairs", "stdin": "3\n2 4 6\n100\n", "expected_stdout": "0", "is_hidden": True},
+        ],
+    },
+    {
+        "title": "Frequency Map Top Element (C++)",
+        "slug": "cpp-frequency-mode",
+        "language": "cpp",
+        "topic": "Data Structures",
+        "difficulty": "easy",
+        "description": (
+            "Read N followed by N integers. Print the integer that appears most frequently. "
+            "If there is a tie in frequency, print the smaller integer."
+        ),
+        "constraints": "1 <= N <= 10^4",
+        "examples": [
+            {"input": "6\n4 2 4 3 2 4", "output": "4", "explanation": "4 appears three times."}
+        ],
+        "starter_code": (
+            "#include <iostream>\n"
+            "#include <map>\n"
+            "using namespace std;\n\n"
+            "int main() {\n"
+            "    int n;\n"
+            "    if (!(cin >> n)) return 0;\n"
+            "    // Track counts in std::map and select mode (smallest on tie)\n"
+            "    return 0;\n"
+            "}\n"
+        ),
+        "solution_hint": "std::map keeps keys sorted ascending, so iterating in order naturally breaks ties by smaller value.",
+        "function_name": None,
+        "schema_sql": None,
+        "test_cases": [
+            {"name": "Clear Winner", "stdin": "6\n4 2 4 3 2 4\n", "expected_stdout": "4", "is_hidden": False},
+            {"name": "Tie Breaker", "stdin": "4\n9 2 9 2\n", "expected_stdout": "2", "is_hidden": False},
+            {"name": "Single Value", "stdin": "1\n-7\n", "expected_stdout": "-7", "is_hidden": True},
+        ],
+    },
+    # Java Problems
+    {
+        "title": "Shape Area Polymorphism (Java OOP)",
+        "slug": "java-oop-shape-area",
+        "language": "java",
+        "topic": "OOP",
+        "difficulty": "medium",
+        "description": (
+            "Design an OOP class hierarchy `Shape` with subclasses `Rectangle` and `Circle`. "
+            "Input contains integer N followed by N commands: `R w h` (rectangle area) or `C r` (circle area using pi = 3.14159). "
+            "Print the total sum of areas formatted to 2 decimal places."
+        ),
+        "constraints": "1 <= N <= 100; dimensions are positive integers.",
+        "examples": [
+            {"input": "2\nR 3 4\nC 1", "output": "15.14", "explanation": "12.00 + 3.14159 = 15.14"}
+        ],
+        "starter_code": (
+            "import java.util.*;\n\n"
+            "abstract class Shape {\n"
+            "    abstract double area();\n"
+            "}\n\n"
+            "public class Main {\n"
+            "    public static void main(String[] args) {\n"
+            "        Scanner sc = new Scanner(System.in);\n"
+            "        if (!sc.hasNextInt()) return;\n"
+            "        int n = sc.nextInt();\n"
+            "        double total = 0.0;\n"
+            "        // Parse N shapes and sum polymorphic area()\n"
+            "        System.out.printf(Locale.US, \"%.2f%n\", total);\n"
+            "    }\n"
+            "}\n"
+        ),
+        "solution_hint": "Create Rectangle(w, h) and Circle(r) extending Shape and override area(), then sum with System.out.printf(\"%.2f%n\", total).",
+        "function_name": None,
+        "schema_sql": None,
+        "test_cases": [
+            {"name": "Rectangle + Circle", "stdin": "2\nR 3 4\nC 1\n", "expected_stdout": "15.14", "is_hidden": False},
+            {"name": "Rectangles Only", "stdin": "2\nR 5 5\nR 2 3\n", "expected_stdout": "31.00", "is_hidden": False},
+            {"name": "Larger Circle", "stdin": "1\nC 10\n", "expected_stdout": "314.16", "is_hidden": True},
+        ],
+    },
+    {
+        "title": "Balanced Brackets Checker (Java)",
+        "slug": "java-balanced-brackets",
+        "language": "java",
+        "topic": "Data Structures",
+        "difficulty": "easy",
+        "description": (
+            "Read a string of brackets consisting of `()[]{}` from standard input. "
+            "Print `true` if every opening bracket is matched and properly nested, otherwise `false`."
+        ),
+        "constraints": "1 <= length <= 10^4",
+        "examples": [
+            {"input": "{[()]}", "output": "true", "explanation": "Properly nested brackets."}
+        ],
+        "starter_code": (
+            "import java.util.*;\n\n"
+            "public class Main {\n"
+            "    public static void main(String[] args) {\n"
+            "        Scanner sc = new Scanner(System.in);\n"
+            "        if (!sc.hasNext()) return;\n"
+            "        String s = sc.next();\n"
+            "        // Use Deque<Character> stack\n"
+            "        System.out.println(\"false\");\n"
+            "    }\n"
+            "}\n"
+        ),
+        "solution_hint": "Push expected closing brackets onto an ArrayDeque<Character> when seeing opening brackets.",
+        "function_name": None,
+        "schema_sql": None,
+        "test_cases": [
+            {"name": "Nested", "stdin": "{[()]}\n", "expected_stdout": "true", "is_hidden": False},
+            {"name": "Mismatch", "stdin": "([)]\n", "expected_stdout": "false", "is_hidden": False},
+            {"name": "Unclosed", "stdin": "((\n", "expected_stdout": "false", "is_hidden": True},
+        ],
+    },
 ]
 
 
@@ -912,11 +1132,15 @@ def seed_database(db: Session) -> None:
                     topic=prob["topic"],
                     difficulty=prob["difficulty"],
                     description=prob["description"],
+                    constraints=prob.get("constraints", ""),
+                    examples_json=json.dumps(prob.get("examples", [])),
                     starter_code=prob["starter_code"],
                     solution_hint=prob["solution_hint"],
                     function_name=prob["function_name"],
                     schema_sql=prob["schema_sql"],
                     test_cases_json=json.dumps(prob["test_cases"]),
+                    is_ai_generated=False,
+                    generation_source="curated_bank",
                 )
             )
 

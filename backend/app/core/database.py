@@ -47,14 +47,17 @@ def ensure_user_profile_columns() -> None:
     """Safely add newly introduced columns on existing SQLite/PostgreSQL tables."""
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names())
+    is_pg = engine.dialect.name == "postgresql"
+    bool_false = "FALSE" if is_pg else "0"
+    bool_true = "TRUE" if is_pg else "1"
 
     table_migrations: Dict[str, Dict[str, str]] = {
         "users": {
             "target_role": "ALTER TABLE users ADD COLUMN target_role VARCHAR(100) NOT NULL DEFAULT 'Software Engineer'",
             "experience_level": "ALTER TABLE users ADD COLUMN experience_level VARCHAR(50) NOT NULL DEFAULT 'Entry Level'",
             "bio": "ALTER TABLE users ADD COLUMN bio TEXT",
-            "is_active": "ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1",
-            "updated_at": "ALTER TABLE users ADD COLUMN updated_at DATETIME",
+            "is_active": f"ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT {bool_true}",
+            "updated_at": "ALTER TABLE users ADD COLUMN updated_at TIMESTAMP" if is_pg else "ALTER TABLE users ADD COLUMN updated_at DATETIME",
         },
         "interview_sessions": {
             "job_role": "ALTER TABLE interview_sessions ADD COLUMN job_role VARCHAR(100) NOT NULL DEFAULT 'Software Engineer'",
@@ -62,6 +65,8 @@ def ensure_user_profile_columns() -> None:
             "voice_preference": "ALTER TABLE interview_sessions ADD COLUMN voice_preference VARCHAR(120)",
             "current_difficulty": "ALTER TABLE interview_sessions ADD COLUMN current_difficulty VARCHAR(20) NOT NULL DEFAULT 'medium'",
             "generation_mode": "ALTER TABLE interview_sessions ADD COLUMN generation_mode VARCHAR(40) NOT NULL DEFAULT 'local_adaptive'",
+            "technical_skills": "ALTER TABLE interview_sessions ADD COLUMN technical_skills TEXT NOT NULL DEFAULT '[]'",
+            "use_ai_generation": f"ALTER TABLE interview_sessions ADD COLUMN use_ai_generation BOOLEAN NOT NULL DEFAULT {bool_true}",
         },
         "interview_results": {
             "strong_answers_json": "ALTER TABLE interview_results ADD COLUMN strong_answers_json TEXT NOT NULL DEFAULT '[]'",
@@ -72,6 +77,18 @@ def ensure_user_profile_columns() -> None:
         "resume_records": {
             "jd_match_score": "ALTER TABLE resume_records ADD COLUMN jd_match_score FLOAT",
             "missing_skills_json": "ALTER TABLE resume_records ADD COLUMN missing_skills_json TEXT NOT NULL DEFAULT '[]'",
+        },
+        "coding_problems": {
+            "constraints": "ALTER TABLE coding_problems ADD COLUMN constraints TEXT NOT NULL DEFAULT ''",
+            "examples_json": "ALTER TABLE coding_problems ADD COLUMN examples_json TEXT NOT NULL DEFAULT '[]'",
+            "is_ai_generated": f"ALTER TABLE coding_problems ADD COLUMN is_ai_generated BOOLEAN NOT NULL DEFAULT {bool_false}",
+            "generation_source": "ALTER TABLE coding_problems ADD COLUMN generation_source VARCHAR(40) NOT NULL DEFAULT 'curated_bank'",
+            "created_by_user_id": "ALTER TABLE coding_problems ADD COLUMN created_by_user_id INTEGER",
+        },
+        "coding_submissions": {
+            "compilation_error": "ALTER TABLE coding_submissions ADD COLUMN compilation_error TEXT",
+            "runtime_error": "ALTER TABLE coding_submissions ADD COLUMN runtime_error TEXT",
+            "stdout": "ALTER TABLE coding_submissions ADD COLUMN stdout TEXT",
         },
     }
 

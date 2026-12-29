@@ -9,6 +9,8 @@ class QuestionResponse(BaseModel):
     question_text: str
     category: str
     topic: str
+    technical_skills: List[str] = []
+    use_ai_generation: bool = True
     difficulty: str
     key_concepts: List[str]
     sample_answer: Optional[str] = None
@@ -22,6 +24,8 @@ class TechnicalMCQResponse(BaseModel):
     title: str
     question_text: str
     topic: str
+    technical_skills: List[str] = []
+    use_ai_generation: bool = True
     difficulty: str
     options: List[str]
 
@@ -73,6 +77,8 @@ class MockStartRequest(BaseModel):
     job_role: str = Field(default="Software Engineer", max_length=100)
     experience_level: str = Field(default="Fresher", pattern="^(Fresher|Intermediate|Experienced)$")
     topic: str = Field(default="Mixed", max_length=80)
+    technical_skills: List[str] = []
+    use_ai_generation: bool = True
     difficulty: str = Field(default="medium", pattern="^(all|easy|medium|hard)$")
     num_questions: int = Field(default=5, ge=2, le=12)
     duration_minutes: int = Field(default=15, ge=5, le=60)
@@ -88,6 +94,8 @@ class InterviewTurnResponse(BaseModel):
     question_text: str
     category: str
     topic: str
+    technical_skills: List[str] = []
+    use_ai_generation: bool = True
     difficulty: str
     expected_concepts: List[str] = []
     candidate_transcript: Optional[str] = None
@@ -122,6 +130,7 @@ class MockTurnSubmitResponse(BaseModel):
     next_turn: Optional[InterviewTurnResponse] = None
     interview_completed: bool = False
     current_difficulty: str
+    ai_notice: Optional[str] = None
 
 
 class MockAnswerSubmit(BaseModel):
@@ -140,6 +149,8 @@ class MockSessionResponse(BaseModel):
     job_role: str = "Software Engineer"
     experience_level: str = "Fresher"
     topic: str
+    technical_skills: List[str] = []
+    use_ai_generation: bool = True
     difficulty: str
     current_difficulty: str = "medium"
     voice_preference: Optional[str] = None
@@ -154,6 +165,7 @@ class MockSessionResponse(BaseModel):
     questions: List[QuestionResponse] = []
     turns: List[InterviewTurnResponse] = []
     answered_question_ids: List[int] = []
+    ai_notice: Optional[str] = None
 
 
 class StrongWeakAnswerItem(BaseModel):

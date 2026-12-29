@@ -42,6 +42,8 @@ class InterviewSession(Base):
     job_role = Column(String(100), nullable=False, default="Software Engineer")
     experience_level = Column(String(50), nullable=False, default="Fresher")
     topic = Column(String(80), nullable=False, default="Mixed")
+    technical_skills = Column(Text, nullable=False, default="[]")
+    use_ai_generation = Column(Boolean, nullable=False, default=True)
     difficulty = Column(String(20), nullable=False, default="medium")
     current_difficulty = Column(String(20), nullable=False, default="medium")
     voice_preference = Column(String(120), nullable=True)

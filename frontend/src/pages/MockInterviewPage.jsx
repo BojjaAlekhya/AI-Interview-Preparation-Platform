@@ -33,6 +33,19 @@ const EXPERIENCE_LEVELS = ["Fresher", "Intermediate", "Experienced"];
 
 const DURATIONS = [10, 15, 30, 45];
 
+const SUGGESTED_SKILLS = [
+  "Python",
+  "SQL",
+  "OOP",
+  "Data Structures",
+  "Algorithms",
+  "C++",
+  "Java",
+  "React",
+  "Machine Learning",
+  "FastAPI",
+];
+
 export default function MockInterviewPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -41,6 +54,8 @@ export default function MockInterviewPage() {
     experience_level: "Fresher",
     job_role: "Python Developer",
     topic: "Mixed",
+    technical_skills_input: "Python, SQL, OOP",
+    use_ai_generation: true,
     difficulty: "medium",
     num_questions: 5,
     duration_minutes: 15,
@@ -51,6 +66,7 @@ export default function MockInterviewPage() {
   const [completedTurns, setCompletedTurns] = useState([]);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [lastFeedback, setLastFeedback] = useState(null);
+  const [aiNotice, setAiNotice] = useState("");
   const [report, setReport] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -127,6 +143,7 @@ export default function MockInterviewPage() {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setAiNotice("");
     setReport(null);
     setLastFeedback(null);
     setCompletedTurns([]);
@@ -135,11 +152,24 @@ export default function MockInterviewPage() {
 
     try {
       const selectedVoiceObj = voice.voices.find((v) => v.voiceURI === voice.selectedVoiceURI);
+      const parsedSkills = (config.technical_skills_input || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
       const { data } = await api.post("/api/mock-interviews/start", {
-        ...config,
+        session_type: config.session_type,
+        experience_level: config.experience_level,
+        job_role: config.job_role,
+        topic: config.topic,
+        technical_skills: parsedSkills,
+        use_ai_generation: config.use_ai_generation,
+        difficulty: config.difficulty,
+        num_questions: config.num_questions,
+        duration_minutes: config.duration_minutes,
         voice_preference: selectedVoiceObj ? selectedVoiceObj.name : "Default Browser Voice",
       });
       setSession(data);
+      if (data.ai_notice) setAiNotice(data.ai_notice);
       const firstTurn = data.turns?.[0] || null;
       setCurrentTurn(firstTurn);
       setRemainingSeconds(data.duration_seconds);
@@ -175,6 +205,7 @@ export default function MockInterviewPage() {
 
       setCompletedTurns((prev) => [...prev, data.evaluated_turn]);
       setLastFeedback(data.evaluated_turn);
+      if (data.ai_notice) setAiNotice(data.ai_notice);
       setSession((prev) =>
         prev ? { ...prev, current_difficulty: data.current_difficulty } : prev
       );
@@ -443,10 +474,14 @@ export default function MockInterviewPage() {
                           ? "Recording Live Audio & Transcript..."
                           : voice.recordingState === "paused"
                           ? "Recording Paused"
+                          : voice.micPermissionState === "denied"
+                          ? "Microphone Permission Denied"
                           : "Microphone Ready"}
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        {voice.sttSupported
+                        {voice.micPermissionState === "denied"
+                          ? "Allow mic permission in browser settings, or type your answer in the text fallback below"
+                          : voice.sttSupported
                           ? "Web Speech API active — speak clearly into your mic"
                           : "Browser STT unsupported — record audio or type your answer below"}
                       </p>
@@ -526,6 +561,11 @@ export default function MockInterviewPage() {
                 {voice.micError && (
                   <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
                     {voice.micError}
+                  </p>
+                )}
+                {aiNotice && (
+                  <p className="rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-xs text-indigo-200">
+                    {aiNotice}
                   </p>
                 )}
               </div>
@@ -692,6 +732,67 @@ export default function MockInterviewPage() {
                   <option value={10}>10 Questions</option>
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-indigo-200 mb-1.5">
+                Technical Skills (comma-separated)
+              </label>
+              <input
+                type="text"
+                value={config.technical_skills_input}
+                onChange={(e) => setConfig({ ...config, technical_skills_input: e.target.value })}
+                placeholder="e.g., Python, SQL, OOP, Data Structures, React"
+                className="w-full rounded-xl border border-white/15 bg-slate-900/90 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-indigo-400 focus:outline-none"
+              />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {SUGGESTED_SKILLS.map((skill) => {
+                  const active = config.technical_skills_input
+                    .toLowerCase()
+                    .split(",")
+                    .map((s) => s.trim())
+                    .includes(skill.toLowerCase());
+                  return (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => {
+                        const list = config.technical_skills_input
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        const next = active
+                          ? list.filter((s) => s.toLowerCase() !== skill.toLowerCase())
+                          : [...list, skill];
+                        setConfig({ ...config, technical_skills_input: next.join(", ") });
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium border transition ${
+                        active
+                          ? "border-purple-400/60 bg-purple-500/25 text-purple-100"
+                          : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {active ? "✓ " : "+ "}
+                      {skill}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+              <div>
+                <p className="text-xs font-semibold text-white">AI-Powered Dynamic Question Generation</p>
+                <p className="text-[11px] text-slate-400">
+                  Adapts fresh questions to your role, skills &amp; answers (uses backend AI if configured, else skill-matched bank)
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={config.use_ai_generation}
+                onChange={(e) => setConfig({ ...config, use_ai_generation: e.target.checked })}
+                className="h-4 w-4 accent-purple-500 cursor-pointer"
+              />
             </div>
 
             <div>

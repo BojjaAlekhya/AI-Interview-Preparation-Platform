@@ -31,6 +31,7 @@ from app.schemas.interview import (
     StrongWeakAnswerItem,
 )
 from app.services.ai_interviewer import ai_interviewer_service
+from app.services.interview_question_generator import pick_next_interview_question
 
 router = APIRouter(prefix="/api/mock-interviews", tags=["Mock Interviews"])
 
@@ -73,6 +74,7 @@ def _build_session_response(
     turns: List[InterviewTurn],
     questions: List[InterviewQuestion],
     answered_ids: List[int],
+    ai_notice: Optional[str] = None,
 ) -> MockSessionResponse:
     hide_sample = session.status != "completed"
     return MockSessionResponse(
@@ -81,6 +83,8 @@ def _build_session_response(
         job_role=session.job_role,
         experience_level=session.experience_level,
         topic=session.topic,
+        technical_skills=json.loads(getattr(session, "technical_skills", "[]") or "[]"),
+        use_ai_generation=bool(getattr(session, "use_ai_generation", True)),
         difficulty=session.difficulty,
         current_difficulty=session.current_difficulty,
         voice_preference=session.voice_preference,
@@ -107,6 +111,7 @@ def _build_session_response(
         ],
         turns=[_turn_to_response(t, reveal_reference=not hide_sample) for t in turns],
         answered_question_ids=answered_ids,
+        ai_notice=ai_notice,
     )
 
 
@@ -142,24 +147,57 @@ def start_mock_interview(
             detail="No questions available for the selected configuration.",
         )
 
-    first_q = ai_interviewer_service.select_question(
+    skills_list = [s.strip() for s in (payload.technical_skills or []) if s and s.strip()]
+    dynamic_spec, ai_notice = pick_next_interview_question(
         pool=pool,
         session_type=track,
         job_role=payload.job_role,
+        experience_level=payload.experience_level,
+        technical_skills=skills_list,
         target_difficulty=initial_diff,
         asked_question_ids=[],
+        asked_titles=[],
         turn_number=1,
+        use_ai_generation=payload.use_ai_generation,
     )
-    if not first_q:
+
+    first_q = None
+    if dynamic_spec and dynamic_spec.get("base_question_id"):
+        first_q = next((q for q in pool if q.id == dynamic_spec["base_question_id"]), None)
+    elif not dynamic_spec:
+        first_q = ai_interviewer_service.select_question(
+            pool=pool,
+            session_type=track,
+            job_role=payload.job_role,
+            target_difficulty=initial_diff,
+            asked_question_ids=[],
+            turn_number=1,
+        )
+        if first_q:
+            dynamic_spec = {
+                "base_question_id": first_q.id,
+                "title": first_q.title,
+                "question_text": first_q.question_text,
+                "category": first_q.category,
+                "topic": first_q.topic,
+                "difficulty": first_q.difficulty,
+                "expected_concepts": json.loads(first_q.key_concepts or "[]"),
+                "reference_answer": first_q.sample_answer,
+                "generation_source": "local_question_bank",
+            }
+
+    if not dynamic_spec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Could not select opening question.")
 
-    generation_mode = "openai_adaptive" if OPENAI_API_KEY else "local_adaptive"
+    generation_mode = "openai_adaptive" if (payload.use_ai_generation and OPENAI_API_KEY) else "local_adaptive"
     session = InterviewSession(
         user_id=current_user.id,
         session_type=track,
         job_role=payload.job_role,
         experience_level=payload.experience_level,
         topic=payload.topic,
+        technical_skills=json.dumps(skills_list),
+        use_ai_generation=payload.use_ai_generation,
         difficulty=payload.difficulty,
         current_difficulty=initial_diff,
         voice_preference=payload.voice_preference,
@@ -167,7 +205,7 @@ def start_mock_interview(
         total_questions=payload.num_questions,
         duration_seconds=payload.duration_minutes * 60,
         status="in_progress",
-        question_ids_json=json.dumps([first_q.id]),
+        question_ids_json=json.dumps([first_q.id] if first_q else []),
     )
     db.add(session)
     db.flush()
@@ -176,23 +214,29 @@ def start_mock_interview(
         session_id=session.id,
         user_id=current_user.id,
         turn_number=1,
-        base_question_id=first_q.id,
+        base_question_id=dynamic_spec.get("base_question_id"),
         is_follow_up=False,
-        question_title=first_q.title,
-        question_text=first_q.question_text,
-        category=first_q.category,
-        topic=first_q.topic,
-        difficulty=first_q.difficulty,
-        expected_concepts_json=first_q.key_concepts or "[]",
-        reference_answer=first_q.sample_answer,
-        generation_source="local_question_bank",
+        question_title=dynamic_spec["title"],
+        question_text=dynamic_spec["question_text"],
+        category=dynamic_spec["category"],
+        topic=dynamic_spec["topic"],
+        difficulty=dynamic_spec["difficulty"],
+        expected_concepts_json=json.dumps(dynamic_spec.get("expected_concepts") or []),
+        reference_answer=dynamic_spec.get("reference_answer") or "",
+        generation_source=dynamic_spec.get("generation_source", "local_question_bank"),
     )
     db.add(opening_turn)
     db.commit()
     db.refresh(session)
     db.refresh(opening_turn)
 
-    return _build_session_response(session, [opening_turn], [first_q], [])
+    return _build_session_response(
+        session,
+        [opening_turn],
+        [first_q] if first_q else [],
+        [],
+        ai_notice=ai_notice,
+    )
 
 
 @router.get("/history")
@@ -371,6 +415,7 @@ def submit_interview_turn(
 
     next_turn_obj: Optional[InterviewTurn] = None
     interview_completed = False
+    ai_notice: Optional[str] = None
 
     if turns_count >= session.total_questions:
         interview_completed = True
@@ -403,44 +448,85 @@ def submit_interview_turn(
             db.add(next_turn_obj)
         else:
             asked_q_ids = [t.base_question_id for t in existing_turns if t.base_question_id]
+            asked_titles = [t.question_title for t in existing_turns if t.question_title]
             pool = all_questions
             if session.topic and session.topic.lower() not in ("mixed", "all"):
                 topic_pool = [q for q in all_questions if q.topic == session.topic]
                 if topic_pool:
                     pool = topic_pool
 
-            next_q = ai_interviewer_service.select_question(
+            skills_list = json.loads(getattr(session, "technical_skills", "[]") or "[]")
+            use_ai = bool(getattr(session, "use_ai_generation", True))
+            dynamic_next, ai_notice = pick_next_interview_question(
                 pool=pool,
                 session_type=_normalized_track(session.session_type),
                 job_role=session.job_role,
+                experience_level=session.experience_level,
+                technical_skills=skills_list,
                 target_difficulty=next_difficulty,
                 asked_question_ids=asked_q_ids,
+                asked_titles=asked_titles,
                 turn_number=next_num,
+                use_ai_generation=use_ai,
+                previous_transcript=turn.candidate_transcript,
             )
-            if next_q:
-                q_ids = json.loads(session.question_ids_json or "[]")
-                if next_q.id not in q_ids:
-                    q_ids.append(next_q.id)
-                    session.question_ids_json = json.dumps(q_ids)
+
+            if dynamic_next:
+                if dynamic_next.get("base_question_id"):
+                    q_ids = json.loads(session.question_ids_json or "[]")
+                    if dynamic_next["base_question_id"] not in q_ids:
+                        q_ids.append(dynamic_next["base_question_id"])
+                        session.question_ids_json = json.dumps(q_ids)
 
                 next_turn_obj = InterviewTurn(
                     session_id=session.id,
                     user_id=current_user.id,
                     turn_number=next_num,
-                    base_question_id=next_q.id,
+                    base_question_id=dynamic_next.get("base_question_id"),
                     is_follow_up=False,
-                    question_title=next_q.title,
-                    question_text=next_q.question_text,
-                    category=next_q.category,
-                    topic=next_q.topic,
-                    difficulty=next_q.difficulty,
-                    expected_concepts_json=next_q.key_concepts or "[]",
-                    reference_answer=next_q.sample_answer,
-                    generation_source="local_question_bank",
+                    question_title=dynamic_next["title"],
+                    question_text=dynamic_next["question_text"],
+                    category=dynamic_next["category"],
+                    topic=dynamic_next["topic"],
+                    difficulty=dynamic_next["difficulty"],
+                    expected_concepts_json=json.dumps(dynamic_next.get("expected_concepts") or []),
+                    reference_answer=dynamic_next.get("reference_answer") or "",
+                    generation_source=dynamic_next.get("generation_source", "local_question_bank"),
                 )
                 db.add(next_turn_obj)
             else:
-                interview_completed = True
+                next_q = ai_interviewer_service.select_question(
+                    pool=pool,
+                    session_type=_normalized_track(session.session_type),
+                    job_role=session.job_role,
+                    target_difficulty=next_difficulty,
+                    asked_question_ids=asked_q_ids,
+                    turn_number=next_num,
+                )
+                if next_q:
+                    q_ids = json.loads(session.question_ids_json or "[]")
+                    if next_q.id not in q_ids:
+                        q_ids.append(next_q.id)
+                        session.question_ids_json = json.dumps(q_ids)
+
+                    next_turn_obj = InterviewTurn(
+                        session_id=session.id,
+                        user_id=current_user.id,
+                        turn_number=next_num,
+                        base_question_id=next_q.id,
+                        is_follow_up=False,
+                        question_title=next_q.title,
+                        question_text=next_q.question_text,
+                        category=next_q.category,
+                        topic=next_q.topic,
+                        difficulty=next_q.difficulty,
+                        expected_concepts_json=next_q.key_concepts or "[]",
+                        reference_answer=next_q.sample_answer,
+                        generation_source="local_question_bank",
+                    )
+                    db.add(next_turn_obj)
+                else:
+                    interview_completed = True
 
     db.commit()
     db.refresh(turn)
@@ -452,6 +538,7 @@ def submit_interview_turn(
         next_turn=_turn_to_response(next_turn_obj, reveal_reference=False) if next_turn_obj else None,
         interview_completed=interview_completed,
         current_difficulty=next_difficulty,
+        ai_notice=ai_notice,
     )
 
 
